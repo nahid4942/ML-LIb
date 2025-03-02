@@ -6,6 +6,20 @@
     "configurations": [
         {
             "type": "java",
+            "name": "p1",
+            "request": "launch",
+            "mainClass": "p1",
+            "projectName": "nahidworks_c9736dbf"
+        },
+        {
+            "type": "java",
+            "name": "class1",
+            "request": "launch",
+            "mainClass": "oop.class1",
+            "projectName": "nahidworks_c9736dbf"
+        },
+        {
+            "type": "java",
             "name": "l1p5",
             "request": "launch",
             "mainClass": "assignment1.l1p5",
