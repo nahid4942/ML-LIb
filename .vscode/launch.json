@@ -6,6 +6,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "l2p2",
+            "request": "launch",
+            "mainClass": "assignment2.l2p2",
+            "projectName": "nahidworks_c9736dbf"
+        },
+        {
+            "type": "java",
             "name": "l1p5",
             "request": "launch",
             "mainClass": "assignment1.l1p5",
