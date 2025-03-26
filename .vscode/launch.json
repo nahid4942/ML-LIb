@@ -6,6 +6,20 @@
     "configurations": [
         {
             "type": "java",
+            "name": "TestTeacher",
+            "request": "launch",
+            "mainClass": "TestTeacher",
+            "projectName": "nahidworks_c9736dbf"
+        },
+        {
+            "type": "java",
+            "name": "main",
+            "request": "launch",
+            "mainClass": "main",
+            "projectName": "nahidworks_c9736dbf"
+        },
+        {
+            "type": "java",
             "name": "l2p2",
             "request": "launch",
             "mainClass": "assignment2.l2p2",
