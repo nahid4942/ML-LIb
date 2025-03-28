@@ -6,6 +6,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "main",
+            "request": "launch",
+            "mainClass": "bank.main",
+            "projectName": "nahidworks_c9736dbf"
+        },
+        {
+            "type": "java",
             "name": "TestTeacher",
             "request": "launch",
             "mainClass": "TestTeacher",
