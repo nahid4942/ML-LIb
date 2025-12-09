@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BLKPAPER Dashboard</title>
+    <link rel="stylesheet" href="admin.css">
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <img src="102.png" alt="BLKPAPER" />
+        </div>
+        <nav class="menu">
+          <button class="menu-item active" data-action="dashboard"><span class="icon">🏠</span><span class="label">Dashboard</span></button>
+          <button class="menu-item" data-action="orders"><span class="icon">📦</span><span class="label">Orders</span></button>
+          <button class="menu-item" data-action="products"><span class="icon">🛍️</span><span class="label">Products</span></button>
+          <button class="menu-item" data-action="inventory"><span class="icon">📊</span><span class="label">Inventory</span></button>
+          <button class="menu-item" data-action="customers"><span class="icon">👥</span><span class="label">Customers</span></button>
+          <button class="menu-item" data-action="marketing"><span class="icon">✉️</span><span class="label">Marketing</span></button>
+          <button class="menu-item" data-action="analytics"><span class="icon">📈</span><span class="label">Analytics</span></button>
+          <button class="menu-item" data-action="settings"><span class="icon">⚙️</span><span class="label">Settings</span></button>
+        </nav>
+        <div class="sidebar-foot">BLKPAPER</div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div class="topbar-left">
+            <div>
+              <h1>BLKPAPER Dashboard</h1>
+              <p class="subtitle">Business Overview & Updates</p>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <div class="search">
+              <input id="globalSearch" placeholder="Search orders, products, customers" />
+            </div>
+            <span id="backendStatus" style="margin-right:8px;font-size:13px;color:var(--muted)">Checking...</span>
+            <button id="themeToggle" class="icon-btn" title="Toggle theme">🌙</button>
+            <button class="icon-btn" title="Notifications">🔔</button>
+            <div class="profile">
+              <img src="102.png" alt="admin" />
+            </div>
+          </div>
+        </header>
+
+        <section class="metrics-grid">
+          <div class="metric card">
+            <div class="metric-title">Today's Orders</div>
+            <div class="metric-value" id="totalOrders">-</div>
+          </div>
+          <div class="metric card">
+            <div class="metric-title">Pending Deliveries</div>
+            <div class="metric-value" id="pendingDeliveries">-</div>
+          </div>
+          <div class="metric card">
+            <div class="metric-title">Total Sales</div>
+            <div class="metric-value" id="totalSales">-</div>
+          </div>
+          <div class="metric card">
+            <div class="metric-title">Website Visitors</div>
+            <div class="metric-value" id="websiteVisitors">-</div>
+          </div>
+          <div class="metric card">
+            <div class="metric-title">Out-of-Stock Items</div>
+            <div class="metric-value" id="outOfStock">-</div>
+          </div>
+        </section>
+
+        <main class="content">
+          <div class="topbar">
+            <div class="search">
+              <input id="globalSearch" placeholder="Search orders, products..." />
+            </div>
+            <div class="actions">
+              <button id="createReportBtn" class="btn small">Create Report</button>
+              <button id="manageRecipientsBtn" class="btn small">Manage Recipients</button>
+              <button id="sendReportBtn" class="btn primary">Send Report</button>
+              <button id="themeToggle" class="btn">Toggle Theme</button>
+            </div>
+          </div>
+
+          <!-- Sections: show/hide based on sidebar action -->
+          <section id="section-dashboard" class="section metrics-section">
+
+            <section class="main-grid">
+              <div class="panel">
+                <h4>Sales Trend</h4>
+                <canvas id="salesTrendChart"></canvas>
+              </div>
+
+              <div class="panel small">
+                <h4>Recent Orders</h4>
+                <div id="recentOrders" class="recent-list"></div>
+                <h4>Top Products</h4>
+                <ul id="topProductsList" class="top-products"></ul>
+                <div style="margin-top:12px">
+                  <h4>Payment Breakdown</h4>
+                  <canvas id="paymentPieChart" style="max-width:100%;height:220px"></canvas>
+                </div>
+                <div class="card report-card" style="margin-top:12px">
+                  <h4>Create & Email Report</h4>
+                  <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+                    <label for="rangeSelect" style="font-size:13px;color:var(--muted);">Range</label>
+                    <select id="rangeSelect" style="padding:8px;border-radius:8px;border:1px solid rgba(0,0,0,0.06)">
+                      <option value="7">Last 7 days</option>
+                      <option value="14">Last 14 days</option>
+                      <option value="30">Last 30 days</option>
+                    </select>
+                  </div>
+                  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+                    <button id="previewReportBtn" class="btn small">Preview</button>
+                    <button id="emailReportBtn" class="btn primary">Send</button>
+                  </div>
+                  <div style="margin-top:8px;font-size:12px;color:var(--muted)">Sends PDF report to stored recipients.</div>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section id="section-orders" class="section hidden">
+            <div class="panel">
+              <h3>Orders</h3>
+              <div id="ordersList" class="table-list">Loading orders…</div>
+            </div>
+          </section>
+
+          <section id="section-products" class="section hidden">
+            <div class="panel">
+              <h3>Products</h3>
+              <div id="productsList" class="table-list">Loading products…</div>
+            </div>
+          </section>
+
+          <section id="section-inventory" class="section hidden">
+            <div class="panel">
+              <h3>Inventory</h3>
+              <div id="inventoryList" class="table-list">Loading inventory…</div>
+            </div>
+          </section>
+
+          <section id="section-customers" class="section hidden">
+            <div class="panel">
+              <h3>Customers</h3>
+              <div id="customersList" class="table-list">Loading customers…</div>
+            </div>
+          </section>
+
+          <section id="section-marketing" class="section hidden">
+            <div class="panel">
+              <h3>Marketing</h3>
+              <p>Quick actions and email campaigns will appear here.</p>
+            </div>
+          </section>
+
+          <section id="section-analytics" class="section hidden">
+            <div class="panel">
+              <h3>Analytics</h3>
+              <canvas id="analyticsChart"></canvas>
+            </div>
+          </section>
+
+          <section id="section-settings" class="section hidden">
+            <div class="panel">
+              <h3>Settings</h3>
+              <div id="settingsContent">
+                <h4>Email Recipients</h4>
+                <div class="recipient-box">
+                  <input id="recipientEmailInput" placeholder="email@example.com" />
+                  <button id="addRecipientBtn" class="btn">Add</button>
+                </div>
+                <div id="recipientList"></div>
+              </div>
+            </div>
+          </section>
+
+        </main>
+      </main>
+    </div>
+
+    <!-- Loading overlay -->
+    <div id="loadingOverlay" class="loading-overlay" style="display:none">
+      <div class="loading-card">
+        <div class="spinner"></div>
+        <div id="loadingMsg">Working…</div>
+      </div>
+    </div>
+
+    <!-- Toast notifications -->
+    <div id="toast" class="toast" aria-live="polite" aria-atomic="true" style="display:none"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Set your deployed Apps Script URL here so the dashboard can call server endpoints -->
+    <script>
+      // Use the same deployed Apps Script Web App URL as the POS frontend
+      window.BLKPAPER_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwVzpsvG_NBek68tlEks8DUcUwij5r3DzZXSpC1WEx6F6UC6sPpKvyunD_d6RSSNlCG/exec';
+    </script>
+    <script src="admin.js"></script>
+  </body>
+</html>

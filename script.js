@@ -24,6 +24,7 @@ function init(){
   elements.tax = qs('tax');
   elements.total = qs('total');
   elements.checkoutBtn = qs('checkoutBtn');
+  elements.clearFormBtn = qs('clearFormBtn');
   elements.cashier = qs('cashier');
   elements.paymentMethod = qs('paymentMethod');
   elements.recentOrders = qs('recentOrders');
@@ -31,9 +32,12 @@ function init(){
   qs('refreshBtn').addEventListener('click', loadProducts);
   qs('addProductBtn').addEventListener('click', openAddProductModal);
   const testBtn = qs('testApiBtn'); if(testBtn) testBtn.addEventListener('click', testApiEndpoint);
+  const adminBtn = qs('adminBtn'); if(adminBtn) adminBtn.addEventListener('click', ()=>{ window.open('admin.html','_blank'); });
   qs('clearFilters').addEventListener('click', ()=>{elements.categoryFilter.value=''; renderProducts();});
+  const reportBtn = qs('reportBtn'); if(reportBtn) reportBtn.addEventListener('click', generateWeeklyReport);
   elements.search.addEventListener('input', debounce(()=>renderProducts(),200));
   elements.checkoutBtn.addEventListener('click', onCheckout);
+  if(elements.clearFormBtn) elements.clearFormBtn.addEventListener('click', clearCheckoutForm);
   qs('printLast').addEventListener('click', printLastReceipt);
 
   loadCartFromStorage();
@@ -63,23 +67,46 @@ async function onSaveNewProduct(){
   const name = (document.getElementById('newProdName').value||'').trim();
   const category = (document.getElementById('newProdCategory').value||'').trim();
   const price = Number(document.getElementById('newProdPrice').value||0);
+  const buyingPrice = Number(document.getElementById('newProdBuyingPrice').value||0);
   const stock = Number(document.getElementById('newProdStock').value||0);
   const image = (document.getElementById('newProdImage').value||'').trim();
   if(!id || !name){ return alert('Please provide at least Product ID and Name'); }
-  const product = {id,name,category,price,stock,image};
+  const product = {id,name,category,price,buyingPrice,stock,image};
   try{
-  const resp = await fetch(GOOGLE_SHEETS_CONFIG.scriptURL, {method:'POST', headers:{'Content-Type':'text/plain; charset=utf-8'}, body:JSON.stringify({action:'createProduct',product})});
-    const j = await resp.json();
+    const resp = await fetch(GOOGLE_SHEETS_CONFIG.scriptURL, {method:'POST', headers:{'Content-Type':'text/plain; charset=utf-8'}, body:JSON.stringify({action:'createProduct',product})});
+    console.log('Response status:', resp.status, resp.statusText);
+    const text = await resp.text();
+    console.log('Response text:', text);
+    let j;
+    try{
+      j = JSON.parse(text);
+    }catch(e){
+      console.error('Failed to parse response as JSON:', text);
+      alert('Server returned invalid response. Check console for details.');
+      return;
+    }
     if(j && j.status==='ok'){
       alert('Product added');
       closeAddProductModal();
+      // Clear form fields
+      document.getElementById('newProdId').value = '';
+      document.getElementById('newProdName').value = '';
+      document.getElementById('newProdCategory').value = '';
+      document.getElementById('newProdPrice').value = '';
+      document.getElementById('newProdBuyingPrice').value = '';
+      document.getElementById('newProdStock').value = '';
+      document.getElementById('newProdImage').value = '';
       // refresh products
       loadProducts();
     } else {
       console.error('createProduct failed',j);
-      alert('Failed to add product. See console.');
+      const errorMsg = j && j.message ? j.message : JSON.stringify(j);
+      alert('Failed to add product: ' + errorMsg + '\nCheck console for full details.');
     }
-  }catch(err){ console.error(err); alert('Failed to add product: '+err.message); }
+  }catch(err){ 
+    console.error('Exception during createProduct:', err); 
+    alert('Failed to add product: '+err.message); 
+  }
 }
 
 function loadProducts(){
@@ -200,6 +227,8 @@ function onCheckout(){
       // refresh products to reflect updated stock
       loadProducts();
       printReceipt(order);
+      // attempt to email bill to customer if email provided
+      try{ if(order.customer && order.customer.email){ sendBill(order).catch(e=>{ console.warn('sendBill error',e); }); } }catch(e){ console.warn('sendBill scheduling failed',e); }
     } else {
       // if cloud failed, queue
       saveOrderToRetryQueue(order);
@@ -210,8 +239,27 @@ function onCheckout(){
   });
 }
 
+// send bill to customer via Apps Script sendBill action
+async function sendBill(order){
+  if(!order || !order.customer || !order.customer.email) return;
+  const recipients = [order.customer.email];
+  try{
+    const resp = await fetch(GOOGLE_SHEETS_CONFIG.scriptURL, { method:'POST', headers:{'Content-Type':'text/plain; charset=utf-8'}, body: JSON.stringify({ action:'sendBill', recipients: recipients, order: order }) });
+    const text = await resp.text();
+    let j; try{ j = JSON.parse(text); }catch(e){ j = { status:'error', raw: text }; }
+    console.log('sendBill response', j);
+    if(j && j.status === 'ok' && Number(j.sentTo) > 0){
+      console.log('Invoice emailed to', j.successes);
+    } else {
+      console.warn('Invoice send returned failures', j);
+    }
+    return j;
+  }catch(err){ console.error('sendBill failed', err); return { status:'error', message: err && err.message }; }
+}
+
 function buildOrder(cashier, payment){
   const customerName = document.getElementById('customerName')?.value || '';
+  const customerEmail = document.getElementById('customerEmail')?.value || '';
   const customerPhone = document.getElementById('customerPhone')?.value || '';
   const customerAddress = document.getElementById('customerAddress')?.value || '';
 
@@ -223,7 +271,7 @@ function buildOrder(cashier, payment){
   return {
     id: 'ORD-'+now.getTime(),
     createdAt: now.toISOString(),
-    cashier, payment, customer: { name: customerName, phone: customerPhone, address: customerAddress }, items, subtotal, tax, total
+    cashier, payment, customer: { name: customerName, email: customerEmail, phone: customerPhone, address: customerAddress }, items, subtotal, tax, total
   };
 }
 
@@ -347,9 +395,10 @@ function printReceipt(order){
       <div>Date: ${new Date(order.createdAt).toLocaleString()}</div>
       <div>Cashier: ${order.cashier}</div>
       <div>Payment: ${order.payment}</div>
-      ${order.customer && order.customer.name ? `<div>Customer: ${escapeHtml(order.customer.name)}</div>` : ''}
-      ${order.customer && order.customer.phone ? `<div>Phone: ${escapeHtml(order.customer.phone)}</div>` : ''}
-      ${order.customer && order.customer.address ? `<div>Address: ${escapeHtml(order.customer.address)}</div>` : ''}
+  ${order.customer && order.customer.name ? `<div>Customer: ${escapeHtml(order.customer.name)}</div>` : ''}
+  ${order.customer && order.customer.email ? `<div>Email: ${escapeHtml(order.customer.email)}</div>` : ''}
+  ${order.customer && order.customer.phone ? `<div>Phone: ${escapeHtml(order.customer.phone)}</div>` : ''}
+  ${order.customer && order.customer.address ? `<div>Address: ${escapeHtml(order.customer.address)}</div>` : ''}
     </div>
 
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px">
@@ -391,10 +440,103 @@ function printReceipt(order){
 
 function printLastReceipt(){ if(!recentOrders.length) return alert('No recent order'); printReceipt(recentOrders[0]); }
 
+function clearCheckoutForm(){
+  const cn = document.getElementById('customerName'); if(cn) cn.value = '';
+  const ce = document.getElementById('customerEmail'); if(ce) ce.value = '';
+  const cp = document.getElementById('customerPhone'); if(cp) cp.value = '';
+  const ca = document.getElementById('customerAddress'); if(ca) ca.value = '';
+  if(elements.cashier) elements.cashier.value = '';
+  if(elements.paymentMethod) elements.paymentMethod.value = 'cash';
+  // focus the first field
+  if(cn) cn.focus();
+}
+
 function saveRecentToStorage(){ localStorage.setItem(STORAGE_KEYS.recentOrders, JSON.stringify(recentOrders)); }
 
 // small utils
 function debounce(fn, wait){let t; return function(){clearTimeout(t); t=setTimeout(()=>fn.apply(this,arguments),wait);};}
+
+async function generateWeeklyReport(){
+  try{
+    const url = GOOGLE_SHEETS_CONFIG.scriptURL + '?action=getOrders';
+    const resp = await fetch(url);
+    const text = await resp.text();
+    const data = JSON.parse(text);
+    const orders = data.orders || [];
+    const now = Date.now();
+    const oneWeekAgo = now - (7 * 24 * 60 * 60 * 1000);
+    const recent = orders.filter(o=>{
+      const d = o.createdAt ? Date.parse(o.createdAt) : (o.createdAtRaw ? Date.parse(o.createdAtRaw) : 0);
+      return d && d >= oneWeekAgo;
+    });
+
+    // metrics
+    const totalOrders = recent.length;
+    const totalSales = recent.reduce((s,o)=>s + (Number(o.total)||0),0);
+    const totalProfit = recent.reduce((s,o)=>s + (Number(o.profit)||0),0);
+
+    // top products
+    const prodMap = {};
+    recent.forEach(o=>{ (o.items||[]).forEach(it=>{ const id = it.id||it.name; const name = it.name||id; const q = Number(it.qty||0); if(!prodMap[id]) prodMap[id]={name,qty:0}; prodMap[id].qty += q; }); });
+    const topProducts = Object.values(prodMap).sort((a,b)=>b.qty-a.qty).slice(0,10);
+
+    // payment summary
+    const pay = {};
+    recent.forEach(o=>{ const m = (o.payment||'unknown').toString().toLowerCase(); pay[m] = (pay[m]||0) + (Number(o.total)||0); });
+
+    // customers new vs returning
+    const customers = {};
+    recent.forEach(o=>{ const c = o.customer||{}; const key = (c.email && c.email.trim()) || (c.name && c.name.trim()) || ('guest-'+(o.orderId||o.id||Math.random())); customers[key] = (customers[key]||0) + 1; });
+    let newCust=0, returningCust=0;
+    Object.values(customers).forEach(cnt=> cnt>1 ? returningCust++ : newCust++);
+
+    // build HTML report
+    const reportHtml = `
+      <html><head><meta charset="utf-8"><title>BLKPAPER Weekly Report</title>
+      <style>body{font-family:Arial,Helvetica,sans-serif;padding:18px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse}th,td{padding:6px;border:1px solid #ddd;text-align:left} .section{margin-bottom:18px}</style>
+      </head><body>
+      <h1>BLKPAPER — Weekly Business Report</h1>
+      <div class="section"><strong>Period:</strong> ${new Date(oneWeekAgo).toLocaleDateString()} — ${new Date(now).toLocaleDateString()}</div>
+      <div class="section"><strong>Total Orders:</strong> ${totalOrders} &nbsp; <strong>Total Sales:</strong> ${formatMoney(totalSales)} &nbsp; <strong>Total Profit:</strong> ${formatMoney(totalProfit)}</div>
+      <div class="section"><h3>Top Products</h3>
+        <table><tr><th>Product</th><th>Qty Sold</th></tr>
+        ${topProducts.map(p=>`<tr><td>${escapeHtml(p.name)}</td><td>${p.qty}</td></tr>`).join('')}
+        </table></div>
+      <div class="section"><h3>Payment Summary</h3>
+        <table><tr><th>Method</th><th>Total</th></tr>
+        ${Object.keys(pay).map(k=>`<tr><td>${escapeHtml(k)}</td><td>${formatMoney(pay[k])}</td></tr>`).join('')}
+        </table></div>
+      <div class="section"><h3>Customers</h3>
+        <div>New: ${newCust} — Returning: ${returningCust} — Unique: ${Object.keys(customers).length}</div>
+      </div>
+      <div class="section"><h3>Recent Orders</h3>
+        <table><tr><th>Order</th><th>Customer</th><th>Total</th><th>Date</th></tr>
+        ${recent.slice().reverse().slice(0,30).map(o=>`<tr><td>${escapeHtml(o.orderId||o.id||'')}</td><td>${escapeHtml((o.customer && (o.customer.name||o.customer.email))||'Guest')}</td><td>${formatMoney(o.total)}</td><td>${escapeHtml(o.createdAt||'')}</td></tr>`).join('')}
+        </table></div>
+      </body></html>`;
+
+    // try to use jsPDF if available
+    try{
+      if(window.jspdf && window.jspdf.jsPDF){
+        const doc = new window.jspdf.jsPDF({orientation:'portrait',unit:'pt',format:'a4'});
+        // create temporary container
+        const wrapper = document.createElement('div'); wrapper.style.padding='12px'; wrapper.innerHTML = reportHtml;
+        document.body.appendChild(wrapper);
+        await doc.html(wrapper, {callback: function(doc){ doc.save('BLKPAPER_weekly_report.pdf'); try{ wrapper.remove(); }catch(e){} }, x:20, y:20, html2canvas:{scale:1}});
+        return;
+      }
+    }catch(e){ console.warn('jsPDF generation failed, falling back to print', e); }
+
+    // fallback: open print window (user can Save as PDF)
+    const w = window.open('','_blank','width=900,height=700');
+    w.document.write(reportHtml);
+    w.document.close();
+    w.focus();
+    // Give user time to see before print dialog
+    setTimeout(()=>{ try{ w.print(); }catch(e){} }, 500);
+
+  }catch(err){ console.error('generateWeeklyReport failed', err); alert('Failed to generate report — check console'); }
+}
 
 // admin helper to seed products into cloud (must be used after deploying Apps Script and setting scriptURL)
 async function adminSeedProducts(sampleProducts){
