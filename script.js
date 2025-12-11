@@ -22,7 +22,6 @@ function init(){
   elements.search = qs('search');
   elements.cartItems = qs('cartItems');
   elements.subtotal = qs('subtotal');
-  elements.tax = qs('tax');
   elements.total = qs('total');
   elements.checkoutBtn = qs('checkoutBtn');
   elements.clearFormBtn = qs('clearFormBtn');
@@ -206,11 +205,10 @@ function renderCart(){
   });
   
   elements.subtotal.textContent = formatMoney(subtotal);
-  const tax = subtotal * 0.05;
-  elements.tax.textContent = formatMoney(tax);
+  const tax = 0;
   
-  // Calculate total with discount applied
-  const totalBeforeDiscount = subtotal + tax;
+  // Calculate total with discount applied (no tax)
+  const totalBeforeDiscount = subtotal;
   const discount = DISCOUNT || 0;
   const totalAfterDiscount = Math.max(0, totalBeforeDiscount - discount);
   elements.total.textContent = formatMoney(totalAfterDiscount);
@@ -282,9 +280,9 @@ function buildOrder(cashier, payment){
 
   const items = Object.values(CART).map(it=>({id:it.product.id,name:it.product.name,qty:it.qty,price:it.product.price,amount:it.qty*it.product.price}));
   const subtotal = Object.values(CART).reduce((s,it)=>s + it.qty*it.product.price,0);
-  const tax = subtotal * 0.05;
+  const tax = 0;
   const discount = DISCOUNT || 0;
-  const total = Math.max(0, subtotal + tax - discount);
+  const total = Math.max(0, subtotal - discount);
   const now = new Date();
   return {
     id: 'ORD-'+now.getTime(),

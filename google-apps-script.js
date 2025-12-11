@@ -221,7 +221,7 @@ function buildBillHtml(order){
 		`<h1>BLKPAPER — Invoice</h1><div><strong>Order:</strong> ${order.id} &nbsp; <strong>Date:</strong> ${when}</div>`+
 		`<div style="margin-top:12px"><strong>Customer:</strong> ${order.customer && order.customer.name ? order.customer.name : 'Guest'} ${order.customer && order.customer.email ? ' — '+order.customer.email : ''}</div>`+
 		`<table style="margin-top:12px;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px">Qty</th><th style="text-align:left;padding:6px">Item</th><th style="text-align:right;padding:6px">Price</th><th style="text-align:right;padding:6px">Amount</th></tr></thead><tbody>${itemsRows}</tbody></table>`+
-		`<div style="margin-top:12px;text-align:right"><div>Subtotal: ${Number(order.subtotal||0).toFixed(2)}</div><div>Tax: ${Number(order.tax||0).toFixed(2)}</div><div style="font-weight:700">Total: ${Number(order.total||0).toFixed(2)}</div></div>`+
+		`<div style="margin-top:12px;text-align:right"><div>Subtotal: ${Number(order.subtotal||0).toFixed(2)}</div><div style="font-weight:700">Total: ${Number(order.total||0).toFixed(2)}</div></div>`+
 		`<div style="margin-top:18px;font-size:12px;color:#666">Thank you for shopping with BLKPAPER</div></body></html>`;
 }
 
@@ -280,23 +280,34 @@ function doPost(e){
 				const pSheet = ss.getSheetByName('Products');
 				if(pSheet){
 					const values = pSheet.getDataRange().getValues();
+					if(values.length < 2){ Logger.log('Stock update: Products sheet has no data rows'); }
 					const headers = values[0] || [];
 					const lowerHeaders = headers.map(h=>String(h||'').toLowerCase());
 					const idCol = lowerHeaders.indexOf('id');
 					const stockCol = lowerHeaders.indexOf('stock');
 					const buyPriceCol = lowerHeaders.indexOf('buyingprice');
-					const idToRow = {};
-					for(let r=1;r<values.length;r++){ const rowId = String(values[r][idCol]||''); if(rowId) idToRow[rowId]=r+1; }
+					if(idCol < 0 || stockCol < 0){
+						Logger.log('Stock update: Missing required headers. idCol=%s stockCol=%s headers=%s', idCol, stockCol, JSON.stringify(lowerHeaders));
+					} else {
+						const idToRow = {};
+						for(let r=1;r<values.length;r++){
+							const rowId = String(values[r][idCol]||'').trim();
+							if(rowId) idToRow[rowId]=r+1; // 1-based sheet rows
+						}
 					order.items = order.items || [];
 					let orderProfit = 0;
 					order.items.forEach(it=>{
-						const pid = String(it.id || it.productId || it.sku || '');
+							const pid = String(it.id || it.productId || it.sku || '').trim();
 						const qty = Number(it.qty || it.quantity || 0);
 						if(!pid || qty<=0) return;
-						const rowNum = idToRow[pid];
-						if(!rowNum) return;
-						const cell = pSheet.getRange(rowNum, stockCol+1);
-						const cur = Number(cell.getValue()) || 0;
+							const rowNum = idToRow[pid];
+							if(!rowNum){ Logger.log('Stock update: product ID not found in sheet: %s', pid); return; }
+							const cell = pSheet.getRange(rowNum, stockCol+1);
+							const curRaw = cell.getValue();
+							const cur = Number(curRaw);
+							if(isNaN(cur)){
+								Logger.log('Stock update: non-numeric stock for ID %s at row %s: %s', pid, rowNum, String(curRaw));
+							}
 						const next = Math.max(0, cur - qty);
 						cell.setValue(next);
 						let buyPrice = 0;
@@ -306,6 +317,7 @@ function doPost(e){
 						stockChanges.push({id:pid,old:cur,new:next,qtyTaken:qty,row:rowNum,buyPrice:buyPrice,sellPrice:sellPrice});
 					});
 					order.profit = Math.round((orderProfit + Number.EPSILON) * 100) / 100;
+					}
 				}
 			}catch(e){ Logger.log('Stock update error: %s', String(e && e.message)); }
 			const customer = order.customer || {};
