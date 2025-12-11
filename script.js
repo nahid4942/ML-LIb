@@ -10,6 +10,7 @@ const STORAGE_KEYS = {
 let PRODUCTS = [];
 let CART = {};
 let recentOrders = [];
+let DISCOUNT = 0;
 
 const elements = {};
 
@@ -25,9 +26,16 @@ function init(){
   elements.total = qs('total');
   elements.checkoutBtn = qs('checkoutBtn');
   elements.clearFormBtn = qs('clearFormBtn');
+  elements.discountAmount = qs('discountAmount');
   elements.cashier = qs('cashier');
   elements.paymentMethod = qs('paymentMethod');
   elements.recentOrders = qs('recentOrders');
+  
+  // Discount input listener
+  if(elements.discountAmount) elements.discountAmount.addEventListener('change', (e)=>{
+    DISCOUNT = Number(e.target.value||0);
+    renderCart();
+  });
 
   qs('refreshBtn').addEventListener('click', loadProducts);
   qs('addProductBtn').addEventListener('click', openAddProductModal);
@@ -181,6 +189,8 @@ function updateCartQty(productId, qty){
 function renderCart(){
   elements.cartItems.innerHTML = '';
   let subtotal = 0;
+  let totalBuyingPrice = 0;
+  
   Object.values(CART).forEach(item=>{
     const div = document.createElement('div');
     div.className = 'cart-item';
@@ -192,11 +202,18 @@ function renderCart(){
     elements.cartItems.appendChild(div);
 
     subtotal += item.product.price * item.qty;
+    totalBuyingPrice += (item.product.buyingPrice || 0) * item.qty;
   });
+  
   elements.subtotal.textContent = formatMoney(subtotal);
   const tax = subtotal * 0.05;
   elements.tax.textContent = formatMoney(tax);
-  elements.total.textContent = formatMoney(subtotal + tax);
+  
+  // Calculate total with discount applied
+  const totalBeforeDiscount = subtotal + tax;
+  const discount = DISCOUNT || 0;
+  const totalAfterDiscount = Math.max(0, totalBeforeDiscount - discount);
+  elements.total.textContent = formatMoney(totalAfterDiscount);
 
   // attach events
   Array.from(document.getElementsByClassName('qtyinput')).forEach(inp=>{
@@ -266,12 +283,13 @@ function buildOrder(cashier, payment){
   const items = Object.values(CART).map(it=>({id:it.product.id,name:it.product.name,qty:it.qty,price:it.product.price,amount:it.qty*it.product.price}));
   const subtotal = Object.values(CART).reduce((s,it)=>s + it.qty*it.product.price,0);
   const tax = subtotal * 0.05;
-  const total = subtotal + tax;
+  const discount = DISCOUNT || 0;
+  const total = Math.max(0, subtotal + tax - discount);
   const now = new Date();
   return {
     id: 'ORD-'+now.getTime(),
     createdAt: now.toISOString(),
-    cashier, payment, customer: { name: customerName, email: customerEmail, phone: customerPhone, address: customerAddress }, items, subtotal, tax, total
+    cashier, payment, discount, customer: { name: customerName, email: customerEmail, phone: customerPhone, address: customerAddress }, items, subtotal, tax, total
   };
 }
 
@@ -447,6 +465,7 @@ function clearCheckoutForm(){
   const ca = document.getElementById('customerAddress'); if(ca) ca.value = '';
   if(elements.cashier) elements.cashier.value = '';
   if(elements.paymentMethod) elements.paymentMethod.value = 'cash';
+  if(elements.discountAmount) { elements.discountAmount.value = '0'; DISCOUNT = 0; }
   // focus the first field
   if(cn) cn.focus();
 }
