@@ -1,19 +1,23 @@
-BLKPAPER POS (cloud-backed)
+# ML Library
 
-This folder contains a simple cloud POS web app that uses Google Sheets via Google Apps Script as the backend.
+Machine learning models, grouped by field:
 
-Files:
-- index.html - POS frontend UI
-- styles.css - basic styling
-- script.js - frontend logic: fetch products, manage cart, submit orders, retry queue
-- google-apps-script.js - Apps Script (server) that provides endpoints to GET products and POST orders
-- GOOGLE_SHEETS_SETUP.md - step-by-step deployment and linking instructions
+- [medical](medical/PROGRESS.md)
+- [financial](financial/PROGRESS.md)
+- [business](business/PROGRESS.md)
+- [computer_vision](computer_vision/PROGRESS.md)
+- [idea](idea/PROGRESS.md)
 
-Quick start:
-1) Deploy the Apps Script web app following `GOOGLE_SHEETS_SETUP.md`.
-2) Update `blkpaperpos/index.html` replacing `REPLACE_WITH_YOUR_APPS_SCRIPT_WEBAPP_URL` with your web app URL.
-3) Serve the site (open `blkpaperpos/index.html` in a browser or run a local static server) and test.
+After each work session, update that folder's `PROGRESS.md`: the last step done, the next step, and a new change log row.
 
-Notes and next steps:
-- This is a basic example intended to be productionized. Consider adding authentication, inventory updates, and secure server endpoints before using in production.
-- The Apps Script stores a single spreadsheet id in script properties after running `setupBLKPAPERPOS()`.
+## Setup (Windows, needs [uv](https://docs.astral.sh/uv/))
+
+```
+uv venv --python 3.11
+uv pip install -r requirements.txt
+.venv\Scripts\activate
+```
+
+In VS Code, choose `.venv` as the Python interpreter or notebook kernel.
+
+Put datasets in a `data/` folder and trained models in a `models/` folder. Git ignores both.
